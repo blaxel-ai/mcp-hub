@@ -36,12 +36,12 @@ export const ANALYTICS_HANDLERS: ToolHandlers = {
 		const date = since ? new Date(since).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
 
 		const graphqlQuery = {
-			query: `query {
+			query: `query ($zoneTag: string, $date: Date) {
               viewer {
-                  zones(filter: {zoneTag: "${zoneId}"}) {
+                  zones(filter: {zoneTag: $zoneTag}) {
                       httpRequests1dGroups(
                           limit: 1,
-                          filter: {date: "${date}"},
+                          filter: {date: $date},
                           orderBy: [date_DESC]
                       ) {
                           dimensions {
@@ -60,6 +60,7 @@ export const ANALYTICS_HANDLERS: ToolHandlers = {
                   }
               }
           }`,
+			variables: { zoneTag: zoneId, date },
 		};
 
 		const analyticsResponse = await fetch('https://api.cloudflare.com/client/v4/graphql', {
