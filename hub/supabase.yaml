@@ -33,9 +33,10 @@ smithery:
       (config) => ({
         command: 'node',
         args: [
-          'packages/mcp-server-supabase/dist/transports/stdio.js',
-          '--access-token',
-          config.supabaseAccessToken,
+          'supabase-mcp.mjs',
           '$readOnly? "--read-only" : ""',
-        ]
+        ],
+        env: {
+          SUPABASE_ACCESS_TOKEN: config.supabaseAccessToken
+        }
       })
