@@ -6,6 +6,10 @@ import { ListTeamsArgs } from "./listTeams";
 import { ListUsersArgs } from "./listUsers";
 import { SearchIssuesArgs } from "./searchIssues";
 import { UpdateIssueArgs } from "./updateIssue";
+// Keeps only truthy fields, like the old conditional query fragments did.
+const truthy = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+
 export class LinearMCPClient {
   private baseUrl: string;
   private headers: Record<string, string>;
@@ -27,11 +31,12 @@ export class LinearMCPClient {
     return null;
   }
 
-  async fetch(query: string) {
+  // Caller input must only ever travel in `variables`, never in the query text (ENG-34898).
+  async fetch(query: string, variables?: Record<string, unknown>) {
     const response = await fetch(this.baseUrl, {
       method: 'POST',
       headers: this.headers,
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, variables }),
     });
     let json:any = await response.json()
     let error = this.parseError(json)
@@ -43,20 +48,20 @@ export class LinearMCPClient {
 
 
   async addComment(args: AddCommentArgs) {
-    const response:any = await this.fetch(`mutation {
-      commentCreate(
-        input: {
-          issueId: "${args.issueKey}",
-          body: "${args.comment}"
-          ${args.userEmail ? `createAsUser: "${args.userEmail}"` : ''}
-        }
-      ) {
+    const response:any = await this.fetch(`mutation ($input: CommentCreateInput!) {
+      commentCreate(input: $input) {
         success
         comment {
           id
         }
       }
-    }`);
+    }`, {
+      input: {
+        issueId: args.issueKey,
+        body: args.comment,
+        createAsUser: args.userEmail || undefined,
+      },
+    });
     return {
       content: [{ type: 'text', text: JSON.stringify(response.data.commentCreate.comment, null, 2) }],
       isError: false,
@@ -97,13 +102,13 @@ export class LinearMCPClient {
   }
 
   async getUserByEmail(email: string) {
-    const response:any = await this.fetch(`query {
-      users(filter: {email: {eq: "${email}"}}) {
+    const response:any = await this.fetch(`query ($email: String!) {
+      users(filter: {email: {eq: $email}}) {
         nodes {
           id
         }
       }
-    }`);
+    }`, { email });
     return response.data.users.nodes[0].id
   }
 
@@ -145,17 +150,8 @@ export class LinearMCPClient {
     if (args.assigneeEmail) {
       assigneeId = await this.getUserByEmail(args.assigneeEmail)
     }
-    const response:any = await this.fetch(`mutation {
-      issueUpdate(
-        id: "${args.issueKey}",
-        input: {
-          ${args.title ? `title: "${args.title}"` : ''}
-          ${args.description ? `description: "${args.description}"` : ''}
-          ${stateId ? `stateId: "${stateId}"` : ''}
-          ${args.priority ? `priority: ${args.priority}` : ''}
-          ${assigneeId ? `assigneeId: "${assigneeId}"` : ''}
-        }
-      ) {
+    const response:any = await this.fetch(`mutation ($id: String!, $input: IssueUpdateInput!) {
+      issueUpdate(id: $id, input: $input) {
         success
         issue {
           id
@@ -173,7 +169,16 @@ export class LinearMCPClient {
           }
         }
       }
-    }`);
+    }`, {
+      id: args.issueKey,
+      input: truthy({
+        title: args.title,
+        description: args.description,
+        stateId,
+        priority: args.priority,
+        assigneeId,
+      }),
+    });
     return {
       content: [{ type: 'text', text: JSON.stringify(response.data.issueUpdate.issue, null, 2) }],
       isError: false,
@@ -181,13 +186,13 @@ export class LinearMCPClient {
   }
 
   async getTeamByKey(key: string) {
-    const response:any = await this.fetch(`query {
-      teams(filter: {key: {eq: "${key}"}}) {
+    const response:any = await this.fetch(`query ($key: String!) {
+      teams(filter: {key: {eq: $key}}) {
         nodes {
           id
         }
       }
-    }`);
+    }`, { key });
     return response.data.teams.nodes[0].id
   }
 
@@ -202,24 +207,24 @@ export class LinearMCPClient {
       stateId = await this.getStateId(args.status)
     }
     let teamId = await this.getTeamByKey(args.teamKey)
-    const response:any = await this.fetch(`mutation {
-      issueCreate(
-        input: {
-          ${args.title ? `title: "${args.title}"` : ''}
-          ${args.description ? `description: "${args.description}"` : ''}
-          ${teamId ? `teamId: "${teamId}"` : ''}
-          ${assigneeId ? `assigneeId: "${assigneeId}"` : ''}
-          ${stateId ? `stateId: "${stateId}"` : ''}
-          ${args.priority ? `priority: ${args.priority}` : ''}
-        }
-      ) {
+    const response:any = await this.fetch(`mutation ($input: IssueCreateInput!) {
+      issueCreate(input: $input) {
         success
         issue {
           id
           title
         }
       }
-    }`);
+    }`, {
+      input: truthy({
+        title: args.title,
+        description: args.description,
+        teamId,
+        assigneeId,
+        stateId,
+        priority: args.priority,
+      }),
+    });
     return {
       content: [{ type: 'text', text: JSON.stringify(response.data.issueCreate.issue, null, 2) }],
       isError: false,
@@ -227,13 +232,13 @@ export class LinearMCPClient {
   }
 
   async getIssueDetails(args: GetIssueDetailsArgs) {
-    const response:any = await this.fetch(`query {
-      issue(id: "${args.issueKey}") {
+    const response:any = await this.fetch(`query ($id: String!) {
+      issue(id: $id) {
         id
         title
         description
       }
-    }`);
+    }`, { id: args.issueKey });
     return {
       content: [{ type: 'text', text: JSON.stringify(response.data.issue, null, 2) }],
       isError: false,
@@ -241,8 +246,8 @@ export class LinearMCPClient {
   }
 
   async getUserIssues(args: GetUserIssuesArgs) {
-    const response:any = await this.fetch(`query {
-      issues(filter: {assignee: {email: {eq: "${args.userEmail}"}}}) {
+    const response:any = await this.fetch(`query ($email: String!) {
+      issues(filter: {assignee: {email: {eq: $email}}}) {
         nodes {
           id
           title
@@ -265,7 +270,7 @@ export class LinearMCPClient {
           estimate
         }
       }
-    }`);
+    }`, { email: args.userEmail });
     return {
       content: [{ type: 'text', text: JSON.stringify(response.data.issues.nodes, null, 2) }],
       isError: false,
@@ -313,11 +318,8 @@ export class LinearMCPClient {
   async searchIssues(args: SearchIssuesArgs) {
     // Construct filter object with only defined values
     const filterArgs = this.buildSearchFilter(args)
-    const response : any = await this.fetch(`query {
-      issues(
-        filter: ${JSON.stringify(filterArgs).replace(/"([^"]+)":/g, '$1:')}
-        first: ${args.limit || 10}
-      ) {
+    const response : any = await this.fetch(`query ($filter: IssueFilter, $first: Int) {
+      issues(filter: $filter, first: $first) {
         nodes {
           id
           title
@@ -340,7 +342,7 @@ export class LinearMCPClient {
           estimate
         }
       }
-    }`);
+    }`, { filter: filterArgs, first: args.limit || 10 });
 
     if (response.errors) {
       throw new Error(`Error fetching issues: ${response.errors.map((e: any) => e.message).join(', ')}`);
