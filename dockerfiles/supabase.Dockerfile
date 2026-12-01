@@ -20,35 +20,25 @@ RUN pnpm install --frozen-lockfile
 # Build the packages (mcp-utils first, then mcp-server-supabase)
 RUN pnpm run build
 
+# Bundle the server into one file. Upstream imports @modelcontextprotocol/server
+# and zod at runtime but declares them only as peer and dev dependencies, so a
+# --prod install misses them; the bundle needs no node_modules at all.
+# --ignore-annotations: the package sets "sideEffects": false, which would let
+# esbuild drop chunk imports.
+RUN /app/node_modules/.pnpm/node_modules/.bin/esbuild packages/mcp-server-supabase/dist/cli.js \
+      --bundle --platform=node --format=esm --target=node22 --ignore-annotations \
+      --banner:js='import{createRequire}from"module";const require=createRequire(import.meta.url);' \
+      --outfile=/out/supabase-mcp.mjs
+
 # Use a separate runtime environment
 FROM node:22-alpine
 
-# Install pnpm in runtime for production dependencies
-RUN npm install -g pnpm@10.15.0
-
-# Set the working directory
 WORKDIR /app
 
-# Copy the workspace configuration and root package.json
-COPY --from=builder /app/pnpm-workspace.yaml /app/package.json ./
-
-# Copy built mcp-utils package
-COPY --from=builder /app/packages/mcp-utils/package.json ./packages/mcp-utils/
-COPY --from=builder /app/packages/mcp-utils/dist ./packages/mcp-utils/dist
-
-# Copy built mcp-server-supabase package
-COPY --from=builder /app/packages/mcp-server-supabase/package.json ./packages/mcp-server-supabase/
-COPY --from=builder /app/packages/mcp-server-supabase/dist ./packages/mcp-server-supabase/dist
-
-# Copy lockfile and install only production dependencies
-COPY --from=builder /app/pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile --ignore-scripts
+COPY --from=builder /out/supabase-mcp.mjs /app/supabase-mcp.mjs
 
 # Copy the super-gateway binary
 COPY super-gateway /app/super-gateway
-
-# Set working directory to /app so the cd command in supabase.yaml works correctly
-WORKDIR /app
 
 # Command to run the application
 ENTRYPOINT ["/app/super-gateway","--transport", "http-stream", "--port","80","--stdio"]

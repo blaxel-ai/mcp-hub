@@ -239,12 +239,6 @@ func (g *Gateway) StartMCPServer(cmdParts []string) error {
 
 	// Store cmdParts for restart (only on first call)
 	if g.cmdParts == nil {
-		// Debug: Log exactly what we received
-		log.Printf("Received %d command parts:", len(cmdParts))
-		for i, part := range cmdParts {
-			log.Printf("  [%d]: %q", i, part)
-		}
-
 		cmdParts = normalizeCommandParts(cmdParts)
 
 		g.cmdParts = cmdParts
@@ -253,9 +247,9 @@ func (g *Gateway) StartMCPServer(cmdParts []string) error {
 		cmdParts = g.cmdParts
 	}
 
-	log.Printf("Final command parts: %v", cmdParts)
-	log.Printf("Command executable: %s", cmdParts[0])
-	log.Printf("Command arguments: %v", cmdParts[1:])
+	// Arguments can carry integration secrets and these logs are user-visible,
+	// so only the executable and the argument count are logged.
+	log.Printf("Starting MCP server: %s (%d arguments)", cmdParts[0], len(cmdParts)-1)
 
 	g.cmd = exec.Command(cmdParts[0], cmdParts[1:]...)
 	g.cmd.Env = os.Environ()

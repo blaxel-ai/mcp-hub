@@ -18,6 +18,10 @@ import (
 	"time"
 )
 
+// processTestSecret is passed to every child as an argument; gateway logs
+// must never contain it.
+const processTestSecret = "canary-secret-3b7e5d"
+
 // Run the real gateway entrypoint in a subprocess so its signal handler and
 // child restart loop are exercised without allowing os.Exit to end the tests.
 func TestGatewayProcessHelper(t *testing.T) {
@@ -144,7 +148,7 @@ func tryStartProcessGateway(t *testing.T, skipReadiness bool) *processGateway {
 	port := listener.Addr().(*net.TCPAddr).Port
 	_ = listener.Close()
 	pidPath := t.TempDir() + "/children"
-	cmd := exec.Command(executable, "-test.run=^TestGatewayProcessHelper$", "--", "--port", strconv.Itoa(port), "--transport", "http-stream", "--stdio", "env", "GATEWAY_PROCESS_TEST_MODE=stdio", executable, "-test.run=^TestGatewayProcessHelper$")
+	cmd := exec.Command(executable, "-test.run=^TestGatewayProcessHelper$", "--", "--port", strconv.Itoa(port), "--transport", "http-stream", "--stdio", "env", "GATEWAY_PROCESS_TEST_MODE=stdio", executable, "-test.run=^TestGatewayProcessHelper$", "--", "--access-token", processTestSecret)
 	// Inherit runtime essentials, but never allow a caller's gateway settings
 	// to redirect the integration test to a different transport or port.
 	for _, entry := range os.Environ() {
@@ -336,6 +340,9 @@ func TestGatewayReinitializesRestartedProcess(t *testing.T) {
 				t.Fatalf("cached dead child initialization: before=%q after=%q", first, second)
 			}
 			gateway.checkTools(second)
+			if logs := gateway.logs.String(); strings.Contains(logs, processTestSecret) {
+				t.Fatalf("gateway logs contain a child argument across start and restart:\n%s", logs)
+			}
 		})
 	}
 }

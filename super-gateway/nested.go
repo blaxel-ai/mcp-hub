@@ -16,7 +16,7 @@ func normalizeCommandParts(cmdParts []string) []string {
 		// Split the single string into command and arguments
 		// This handles cases like "node /app/build/index.js --tools=..."
 		cmdParts = strings.Fields(cmdParts[0])
-		log.Printf("Detected single string command, split into: %v", cmdParts)
+		log.Printf("Detected single string command, split into %d parts", len(cmdParts))
 	} else if len(cmdParts) > 1 {
 		// Check if any argument (except the first) contains spaces and should be split
 		// This handles cases where arguments are incorrectly concatenated
@@ -24,7 +24,7 @@ func normalizeCommandParts(cmdParts []string) []string {
 		for i := 1; i < len(cmdParts); i++ {
 			if strings.Contains(cmdParts[i], " ") && !strings.HasPrefix(cmdParts[i], "--") {
 				// This argument contains spaces and isn't a flag, split it
-				log.Printf("Splitting argument [%d]: %q", i, cmdParts[i])
+				log.Printf("Splitting argument [%d]", i)
 				splitArgs := strings.Fields(cmdParts[i])
 				newCmdParts = append(newCmdParts, splitArgs...)
 			} else {
@@ -109,7 +109,7 @@ func resolveStdioCommand(stdioCmd []string) []string {
 	if !ok {
 		return stdioCmd
 	}
-	log.Printf("Command runs this gateway again; supervising its MCP server directly instead of nesting gateways: %v", server)
+	log.Printf("Command runs this gateway again; supervising its MCP server directly instead of nesting gateways: %s", server[0])
 	return server
 }
 

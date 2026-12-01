@@ -38,9 +38,11 @@ smithery:
       (config) => ({
         command:'node',
         args:[
-          'packages/mcp-server-postgrest/dist/stdio.js',
+          'packages/mcp-server-postgrest/dist/postgrest-mcp.mjs',
           '--apiUrl', config.supabaseApiUrl,
-          '--apiKey', config.supabaseApiKey,
           '--schema', config.supabaseSchema
-        ]
+        ],
+        env: {
+          SUPABASE_API_KEY: config.supabaseApiKey
+        }
       })
