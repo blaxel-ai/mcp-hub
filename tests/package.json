@@ -13,6 +13,7 @@
       "@modelcontextprotocol/sdk": "1.32.1",
       "@hono/node-server": "2.1.6",
       "qs": "6.16.1",
+      "cross-spawn@<7.1.1": "^7.1.1",
       "browserslist": "4.28.7",
       "brace-expansion": "1.1.21",
       "js-yaml@3>argparse": "2.0.1",
