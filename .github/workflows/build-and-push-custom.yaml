@@ -35,7 +35,7 @@ jobs:
       mcps: ${{ steps.discover.outputs.mcps }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
         with:
           fetch-depth: 2
 
@@ -99,26 +99,26 @@ jobs:
       packages: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
 
       - name: Echo MCP
         run: echo "Building custom MCP - ${{ matrix.mcp }}"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Log into registry ${{ env.REGISTRY }}
-        uses: docker/login-action@v4
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v7.4.0
         with:
           context: custom/${{ matrix.mcp }}
           push: true
@@ -138,7 +138,7 @@ jobs:
           echo "ok" > "build-success/${{ matrix.mcp }}"
 
       - name: Upload build success marker
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: build-success-${{ matrix.mcp }}
           path: build-success/${{ matrix.mcp }}
@@ -157,7 +157,7 @@ jobs:
       mcps: ${{ steps.collect.outputs.mcps }}
     steps:
       - name: Download build success markers
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         continue-on-error: true
         with:
           pattern: build-success-*
@@ -214,7 +214,7 @@ jobs:
         mcp: ${{ fromJson(needs.collect-build-success.outputs.mcps) }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v5.1.0
 
       - name: Build mk3 image
         env:
