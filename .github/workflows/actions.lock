@@ -26,6 +26,7 @@ workflows:
         - 'actions/setup-go@v6.5.0'
         - 'actions/setup-node@v7.0.0'
         - 'pnpm/action-setup@v6.0.10'
+    '.github/workflows/deploy-to-dev.yml': []
     '.github/workflows/mcp-runtime-smoke.yaml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-go@v6.5.0'
