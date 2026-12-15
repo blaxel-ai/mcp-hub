@@ -1,0 +1,28 @@
+# deploy-to-dev: the `deploy-to-dev` label ships the pull request's branch to
+# dev (merge into develop, then run the MCP builds there), and each later push
+# to that pull request ships again. The logic, its security gates and the
+# labels it sets live in the shared workflow:
+# https://github.com/blaxel-ai/.github/blob/main/.github/workflows/deploy-to-dev.yml
+#
+# The develop merge is --no-ff, so both builds diff HEAD^..HEAD and build only
+# the MCPs the pull request changed. build-and-push-custom.yaml runs only when
+# the pull request touches custom/ (its on.push.paths).
+name: Deploy to dev
+
+on:
+  pull_request_target:
+    types: [labeled, synchronize]
+
+permissions: {}
+
+jobs:
+  deploy-to-dev:
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: blaxel-ai/.github/.github/workflows/deploy-to-dev.yml@356bbbab291a6bdff44f1c10f0d2c1db965493a8
+    with:
+      dev-workflows: |
+        build-and-push.yaml
+        build-and-push-custom.yaml
