@@ -41,9 +41,9 @@ jobs:
           spec=$(jq -cn '{openapi:"3.0.0",info:{title:"Smoke",version:"1.0.0"},servers:[{url:"https://api.example.com"}],
             paths:{"/pets":{get:{summary:"List pets",tags:["pets"]},post:{summary:"Create pet",tags:["pets"]}},
                    "/users":{get:{summary:"List users",tags:["users"]}}}}' | base64 -w0)
-          docker run -d --name smoke -p 1338:80 -e OPENAPI_REFERENCE="$spec" code-mode:smoke
+          docker run -d --name smoke -p 127.0.0.1:1338:80 -e OPENAPI_REFERENCE="$spec" code-mode:smoke
           for i in $(seq 1 30); do
-            curl -s -o /dev/null -X POST http://localhost:1338/mcp && exit 0
+            curl -s -o /dev/null -X POST http://127.0.0.1:1338/mcp && exit 0
             sleep 1
           done
           docker logs smoke; exit 1
@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           call() {
-            curl -sf -X POST http://localhost:1338/mcp \
+            curl -sf -X POST http://127.0.0.1:1338/mcp \
               -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$1"
           }
           call '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke","version":"1.0.0"}}}' \
