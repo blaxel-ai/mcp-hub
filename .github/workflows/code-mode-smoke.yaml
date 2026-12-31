@@ -1,0 +1,68 @@
+name: Code mode smoke
+# Builds the custom/code-mode image from its own Dockerfile, runs it on the runner with a tiny OpenAPI spec, and drives
+# it over MCP: initialize, tools/list (search + execute), and a search call evaluated in the QuickJS sandbox. Unit tests
+# that need no credentials run first. Nothing is pushed: no registry login, no Blaxel or Anthropic credentials (the
+# execute tool needs a Blaxel sandbox and is only listed, not called). A dependency bump that breaks the MCP SDK,
+# express, quickjs or @blaxel/core imports fails here before merge. The Dependabot sweeper requires this check to
+# auto-merge its mcp-hub PRs that touch custom/code-mode/.
+on:
+  pull_request:
+    paths:
+      - "custom/code-mode/**"
+      - ".github/workflows/code-mode-smoke.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  code-mode-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: custom/code-mode
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2.2.0
+      - name: Install (frozen lockfile)
+        run: bun install --frozen-lockfile
+      - name: Typecheck and build
+        run: bun run build
+      - name: Unit tests (no credentials needed)
+        run: bunx vitest run test/searchSandbox.test.ts
+      - name: Build the image (not pushed)
+        run: docker build -t code-mode:smoke .
+      - name: Start the server with a test spec
+        run: |
+          # A base64 reference must be JSON (server.ts parseReference).
+          spec=$(jq -cn '{openapi:"3.0.0",info:{title:"Smoke",version:"1.0.0"},servers:[{url:"https://api.example.com"}],
+            paths:{"/pets":{get:{summary:"List pets",tags:["pets"]},post:{summary:"Create pet",tags:["pets"]}},
+                   "/users":{get:{summary:"List users",tags:["users"]}}}}' | base64 -w0)
+          docker run -d --name smoke -p 127.0.0.1:1338:80 -e OPENAPI_REFERENCE="$spec" code-mode:smoke
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null -X POST http://127.0.0.1:1338/mcp && exit 0
+            sleep 1
+          done
+          docker logs smoke; exit 1
+      - name: Drive the server over MCP
+        run: |
+          set -euo pipefail
+          call() {
+            curl -sf -X POST http://127.0.0.1:1338/mcp \
+              -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$1"
+          }
+          call '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke","version":"1.0.0"}}}' \
+            | jq -e '.result.serverInfo.name' >/dev/null
+          tools=$(call '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | jq -c '[.result.tools[].name]|sort')
+          echo "tools: $tools"
+          [ "$tools" = '["execute","search"]' ]
+          out=$(call '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search","arguments":{"code":"() => Object.keys(spec.paths)"}}}')
+          echo "search: $out"
+          printf "%s" "$out" | jq -e '.result.isError != true' >/dev/null
+          printf "%s" "$out" | jq -r '.result.content[0].text' | jq -e '. == ["/pets","/users"]' >/dev/null
+      - name: Server logs
+        if: always()
+        run: docker logs smoke 2>&1 | tail -n 100 || true
