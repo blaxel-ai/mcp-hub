@@ -7,7 +7,7 @@ settings:
 overrides:
   fast-uri: 3.1.9
   ip-address: 10.7.4
-  js-yaml: 3.15.2
+  js-yaml: 3.15.3
   hono: 4.13.26
   '@modelcontextprotocol/sdk': 1.32.1
   '@hono/node-server': 2.1.6
@@ -43,8 +43,8 @@ importers:
         specifier: 10.7.4
         version: 10.7.4
       js-yaml:
-        specifier: 3.15.2
-        version: 3.15.2
+        specifier: 3.15.3
+        version: 3.15.3
 
 packages:
 
@@ -278,8 +278,8 @@ packages:
   jose@6.2.3:
     resolution: {integrity: sha512-YYVDInQKFJfR/xa3ojUTl8c2KoTwiL1R5Wg9YCydwH0x0B9grbzlg5HC7mMjCtUJjbQ/YnGEZIhI5tCgfTb4Hw==}
 
-  js-yaml@3.15.2:
-    resolution: {integrity: sha512-6EuL879VkRA+1Cz578mKMiKvjPNEuk6+r1JaFzoSWejZmtf7xWbIyw1e3KkxlkzTIt9Taw6JBhEppG7utc1P+w==}
+  js-yaml@3.15.3:
+    resolution: {integrity: sha512-QsPdBRWuIiRWy9ig+QjZEKaDTc89F1q8fvfiT2ZKPEm0iZbIxsL3zeivFQY0qyGNIartbFz2UEm8RGgMU5mVBQ==}
     hasBin: true
 
   json-schema-traverse@1.0.0:
@@ -699,7 +699,7 @@ snapshots:
 
   jose@6.2.3: {}
 
-  js-yaml@3.15.2:
+  js-yaml@3.15.3:
     dependencies:
       argparse: 2.0.1
       esprima: 4.0.1
